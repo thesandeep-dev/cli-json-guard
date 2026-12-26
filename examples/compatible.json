@@ -1,0 +1,5 @@
+{
+  "usage": {"input_tokens": 0, "output_tokens": null, "cached_tokens": 15},
+  "sessions": [{"id": "demo", "calls": 3}],
+  "version": 2
+}

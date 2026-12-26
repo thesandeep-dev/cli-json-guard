@@ -1,0 +1,4 @@
+{
+  "usage": {"input_tokens": "integer", "output_tokens": "integer?"},
+  "sessions": [{"id": "string", "calls": "integer"}]
+}
