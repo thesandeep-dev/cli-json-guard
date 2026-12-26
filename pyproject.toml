@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cli-json-guard"
-version = "0.1.0.dev1"
+dynamic = ["version"]
 description = "Check the JSON fields your scripts depend on without printing report values."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,3 +21,6 @@ Issues = "https://github.com/thesandeep-dev/cli-json-guard/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = {attr = "cli_json_guard.__version__"}

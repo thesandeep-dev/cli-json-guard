@@ -8,7 +8,16 @@ For example, a token count of `0` means something different from an unknown coun
 
 ## Try it
 
-Requires Python 3.11 or newer. This development version installs from a checkout. It has no runtime dependencies and makes no network requests during validation.
+Requires Python 3.11 or newer. The validator has no runtime dependencies and makes no network requests. Install the [0.1.0 wheel](https://github.com/thesandeep-dev/cli-json-guard/releases/tag/v0.1.0) and check a real command's output in Bash or PowerShell.
+
+```sh
+python -m pip install https://github.com/thesandeep-dev/cli-json-guard/releases/download/v0.1.0/cli_json_guard-0.1.0-py3-none-any.whl
+cli-json-guard --version
+echo '[{"name":"string","version":"string"}]' > packages.json
+python -m pip list --format=json --disable-pip-version-check | cli-json-guard check packages.json
+```
+
+Use UTF-8 for the contract file. In Windows PowerShell 5.1, write the line with `Set-Content -Encoding UTF8` instead of `>`. If you prefer to try the bundled fixtures, install from the repository.
 
 ```sh
 git clone https://github.com/thesandeep-dev/cli-json-guard.git

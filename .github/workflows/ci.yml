@@ -29,3 +29,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify the console entry point
         run: cli-json-guard check examples/contract.json examples/compatible.json
+      - name: Check pip's installed package list
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pip list --format=json --disable-pip-version-check | cli-json-guard check examples/pip-list.json

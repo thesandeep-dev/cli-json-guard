@@ -35,6 +35,26 @@ class GuardTests(unittest.TestCase):
         self.assertIn(b"OK", p.stdout)
         self.assertEqual(p.stderr, b"")
 
+    def test_version(self):
+        from cli_json_guard import __version__
+
+        result = subprocess.run(
+            [sys.executable, "-m", "cli_json_guard", "--version"],
+            capture_output=True, text=True, timeout=10, check=True,
+        )
+        self.assertEqual(result.stdout.strip(), f"cli-json-guard {__version__}")
+
+    def test_pip_list_contract(self):
+        rule = EXAMPLES / "pip-list.json"
+        ok = self.invoke(rule, data=b'[{"name":"pip","version":"26.0","extra":true}]')
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        missing = self.invoke(rule, data=b'[{"name":"pip"}]')
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn(b"$[0].version: missing required field", missing.stderr)
+
+    def test_empty_array_is_compatible(self):
+        self.assertEqual(self.check([{"id": "string"}], []).returncode, 0)
+
     def test_collects_failures_in_order(self):
         p = self.invoke(EXAMPLES / "contract.json", EXAMPLES / "breaking.json")
         self.assertEqual(p.returncode, 1)

@@ -7,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import islice
 from pathlib import Path
 
+from . import __version__
 from .validation import ContractError, validate_contract, violations
 
 MAX_BYTES = 16 * 1024 * 1024
@@ -54,6 +55,7 @@ def read_json(filename: str, label: str) -> object:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cli-json-guard", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="compare a JSON report with a contract")
     check.add_argument("contract", help="JSON contract file")
