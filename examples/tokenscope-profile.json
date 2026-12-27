@@ -1,0 +1,8 @@
+{
+  "calls": "integer",
+  "usage": {
+    "known_calls": "integer",
+    "unknown_usage_calls": "integer",
+    "input_tokens": "integer?"
+  }
+}

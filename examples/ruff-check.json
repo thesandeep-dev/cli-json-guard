@@ -1,0 +1,8 @@
+[
+  {
+    "code": "string",
+    "filename": "string",
+    "message": "string",
+    "location": {"row": "integer", "column": "integer"}
+  }
+]

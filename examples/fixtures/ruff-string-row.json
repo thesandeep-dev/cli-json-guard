@@ -1,0 +1,8 @@
+[
+  {
+    "code": "F401",
+    "filename": "example.py",
+    "message": "Unused import",
+    "location": {"row": "1", "column": 8}
+  }
+]

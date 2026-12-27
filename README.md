@@ -1,42 +1,81 @@
 # cli-json-guard
 
+[![PyPI](https://img.shields.io/pypi/v/cli-json-guard)](https://pypi.org/project/cli-json-guard/)
 [![CI](https://github.com/thesandeep-dev/cli-json-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/thesandeep-dev/cli-json-guard/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776ab)](https://pypi.org/project/cli-json-guard/)
+[![PyPI downloads per month](https://img.shields.io/pypi/dm/cli-json-guard)](https://pypistats.org/packages/cli-json-guard)
+[![MIT license](https://img.shields.io/badge/license-MIT-green)](https://github.com/thesandeep-dev/cli-json-guard/blob/main/LICENSE)
 
-Catch breaking changes in command-line JSON before they reach your scripts. Describe the fields you read, pipe in a report, and get an exit code for CI. Additional fields are welcome.
-
-For example, a token count of `0` means something different from an unknown count of `null`. If your script expects an integer, the second report should stop the pipeline.
-
-## Try it
-
-Requires Python 3.11 or newer. The validator has no runtime dependencies and makes no network requests. Install the [0.1.0 wheel](https://github.com/thesandeep-dev/cli-json-guard/releases/tag/v0.1.0) and check a real command's output in Bash or PowerShell.
+Catch breaking changes in CLI JSON before they break your scripts. Describe the fields you read, pipe in a report, and get the exact path of any missing field or changed type. Extra fields are fine.
 
 ```sh
-python -m pip install https://github.com/thesandeep-dev/cli-json-guard/releases/download/v0.1.0/cli_json_guard-0.1.0-py3-none-any.whl
-cli-json-guard --version
+python -m pip install cli-json-guard
+```
+
+Python 3.11+ · No runtime dependencies · Local validation · No report values in diagnostics
+
+## Try it in 30 seconds
+
+Your script adds up counts. A count of `0` is valid. What happens if the next release sends `null`?
+
+```sh
+echo '{"count": "integer"}' > strict.json
+echo '{"count": 0}' | cli-json-guard check strict.json
+# OK: JSON matches contract
+
+echo '{"count": null}' | cli-json-guard check strict.json
+# $.count: expected integer, got null
+```
+
+The first check exits **0**. The second exits **1**, so CI can stop before the script runs. In Windows PowerShell 5.1, create the file with `'{"count": "integer"}' | Set-Content -Encoding UTF8 strict.json`.
+
+If your script handles unknown counts, change the rule to `{"count": "integer?"}`. Now `null` passes, while `{}` still fails with `$.count: missing required field` and exit **1**.
+
+[![Demo showing zero passing, null failing, then null passing with an explicit nullable rule](https://raw.githubusercontent.com/thesandeep-dev/cli-json-guard/main/docs/demo.gif)](https://github.com/thesandeep-dev/cli-json-guard/tree/main/examples/demo)
+
+Replay the three checks from a checkout with `python examples/demo/run.py`.
+
+## Check a real command
+
+This contract checks the name and version of **every** package in pip's output.
+
+```sh
 echo '[{"name":"string","version":"string"}]' > packages.json
 python -m pip list --format=json --disable-pip-version-check | cli-json-guard check packages.json
 ```
 
-Use UTF-8 for the contract file. In Windows PowerShell 5.1, write the line with `Set-Content -Encoding UTF8` instead of `>`. If you prefer to try the bundled fixtures, install from the repository.
+| Example | What your script needs | Example failure |
+| --- | --- | --- |
+| [pip list](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md#pip-list) | Name and version strings | `$[1].version: missing required field` |
+| [Ruff check](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md#ruff-check) | A filename, diagnostic and numeric position | `$[0].location.row: expected integer, got string` |
+| [TokenScope profile](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md#tokenscope-profile) | Call counts and nullable input tokens | `$.usage.input_tokens: missing required field` |
 
-```sh
-git clone https://github.com/thesandeep-dev/cli-json-guard.git
-cd cli-json-guard
-python -m pip install .
-cli-json-guard check examples/contract.json examples/compatible.json
+Each [integration](https://github.com/thesandeep-dev/cli-json-guard/tree/main/examples) includes a contract, synthetic passing and failing inputs, and a live command.
+
+## Fail CI on a breaking change
+
+Commit `packages.json` alongside your code. Add this step to a GitHub Actions job after checkout and Python setup. Replace the pip command and contract with your own producer and the fields you rely on.
+
+```yaml
+- name: Check package report
+  shell: bash
+  run: |
+    set -eo pipefail
+    python -m pip install cli-json-guard==0.1.0
+    python -m pip list --format=json --disable-pip-version-check | cli-json-guard check packages.json
 ```
 
-The first check prints `OK: JSON matches contract`. Now try the incompatible fixture.
+`pipefail` propagates a producer failure even if the command printed valid JSON. For files, use `cli-json-guard check packages.json report.json`. Omit the second filename or pass `-` to read one JSON document from stdin.
 
-```sh
-cli-json-guard check examples/contract.json examples/breaking.json
-```
+| Exit | Meaning | Stream |
+| --- | --- | --- |
+| 0 | All required fields match | stdout |
+| 1 | At least one compatibility failure | stderr |
+| 2 | Invalid contract, malformed input, read failure or usage error | stderr |
 
-```text
-$.usage.input_tokens: expected integer, got null
-$.usage.output_tokens: missing required field
-$.sessions[0].calls: expected integer, got string
-```
+Both inputs must be UTF-8 JSON, up to 16 MiB each. A UTF-8 BOM is accepted. Duplicate keys, non-finite numbers, excessive nesting and numbers beyond the Python parser's limits are rejected. The report is loaded in memory. Only the first 20 mismatches are shown.
+
+Diagnostics show contract field names, array indexes and types. Report values and extra report keys are omitted. Keep secrets out of contract keys, filenames and shell commands. Use synthetic fixtures in public issues.
 
 ## Write a contract
 
@@ -63,34 +102,17 @@ Each object key is required. A trailing `?` permits a null value while keeping t
 
 A contract can itself be an object, a single-item array rule or a type name. It uses a small project-specific format. Use a JSON Schema validator if you need standard JSON Schema keywords, numeric bounds or cross-field constraints.
 
-## Use in a pipeline
-
-Omit the report filename or use `-` to read one JSON document from standard input. In Bash, enable `pipefail` so a failure in the producing command also fails the pipeline.
-
-```bash
-set -o pipefail
-cat examples/compatible.json | cli-json-guard check examples/contract.json
-```
-
-For a real command, replace `cat examples/compatible.json` with the tool that produces the report and adjust the contract. In PowerShell, use `Get-Content -Raw examples/compatible.json | cli-json-guard check examples/contract.json`.
-
-| Exit | Meaning | Stream |
-| --- | --- | --- |
-| 0 | All required fields match | stdout |
-| 1 | At least one compatibility failure | stderr |
-| 2 | Invalid contract, malformed input, read failure or usage error | stderr |
-
-Both inputs must be UTF-8 JSON, up to 16 MiB each. A UTF-8 BOM is accepted. Duplicate keys, non-finite numbers, excessive nesting and numbers beyond the Python parser's limits are rejected. The report is loaded in memory. Only the first 20 mismatches are shown.
-
-Diagnostics show contract field names, array indexes and types. Report values and extra report keys are omitted. Keep secrets out of contract keys, filenames and shell commands. Use synthetic fixtures in public issues.
-
 ## Development
 
 ```sh
+git clone https://github.com/thesandeep-dev/cli-json-guard.git
+cd cli-json-guard
 python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
 
-The [workflow](.github/workflows/ci.yml) checks installation and runs the CLI on Linux and Windows with Python 3.11 and 3.14. Bug reports are welcome. Include a minimal synthetic contract and report, Python version, expected status and actual status.
+[CI](https://github.com/thesandeep-dev/cli-json-guard/blob/main/.github/workflows/ci.yml) runs the suite and demo on Linux and Windows with Python 3.11 and 3.14. A separate Linux job exercises the [three live integrations](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md).
 
-Released under the [MIT license](LICENSE).
+[Contribute an example](https://github.com/thesandeep-dev/cli-json-guard/blob/main/CONTRIBUTING.md) or [report a bug](https://github.com/thesandeep-dev/cli-json-guard/issues/new/choose) with a small synthetic input, expected result and actual exit code.
+
+Released under the [MIT license](https://github.com/thesandeep-dev/cli-json-guard/blob/main/LICENSE).

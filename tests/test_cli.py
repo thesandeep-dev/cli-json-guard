@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+FIXTURES = EXAMPLES / "fixtures"
 
 
 class GuardTests(unittest.TestCase):
@@ -51,6 +52,69 @@ class GuardTests(unittest.TestCase):
         missing = self.invoke(rule, data=b'[{"name":"pip"}]')
         self.assertEqual(missing.returncode, 1)
         self.assertIn(b"$[0].version: missing required field", missing.stderr)
+
+    def test_integration_fixtures_from_files_and_stdin(self):
+        for name, contract in [
+            ("pip", "pip-list"), ("ruff", "ruff-check"), ("tokenscope", "tokenscope-profile")
+        ]:
+            with self.subTest(tool=name):
+                rule = EXAMPLES / f"{contract}.json"
+                report = FIXTURES / f"{name}.json"
+                for result in [self.invoke(rule, report), self.invoke(rule, "-", data=report.read_bytes())]:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), b"OK: JSON matches contract")
+                    self.assertEqual(result.stderr, b"")
+
+    def test_pip_pinpoints_later_package(self):
+        p = self.invoke(EXAMPLES / "pip-list.json", FIXTURES / "pip-missing.json")
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(p.stderr.strip(), b"$[1].version: missing required field")
+
+    def test_ruff_clean_run(self):
+        p = self.invoke(EXAMPLES / "ruff-check.json", data=b"[]")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_ruff_nested_row_type(self):
+        p = self.invoke(EXAMPLES / "ruff-check.json", FIXTURES / "ruff-string-row.json")
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(p.stdout, b"")
+        self.assertEqual(p.stderr.strip(), b"$[0].location.row: expected integer, got string")
+
+    def test_ruff_diagnostics_omit_filename_and_message(self):
+        item = json.loads((FIXTURES / "ruff.json").read_bytes())[0]
+        item.update(filename="PRIVATE_PATH", message="PRIVATE_MESSAGE", location=None)
+        p = self.invoke(EXAMPLES / "ruff-check.json", data=json.dumps([item]).encode())
+        self.assertEqual(p.returncode, 1)
+        self.assertIn(b"$[0].location: expected object, got null", p.stderr)
+        self.assertNotIn(b"PRIVATE", p.stdout + p.stderr)
+
+    def test_tokenscope_nullable_field_still_required(self):
+        p = self.invoke(EXAMPLES / "tokenscope-profile.json", FIXTURES / "tokenscope-missing.json")
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(p.stderr.strip(), b"$.usage.input_tokens: missing required field")
+
+    def test_tokenscope_measured_zero(self):
+        report = json.loads((FIXTURES / "tokenscope.json").read_bytes())
+        report["usage"].update(known_calls=1, unknown_usage_calls=0, input_tokens=0)
+        p = self.invoke(EXAMPLES / "tokenscope-profile.json", data=json.dumps(report).encode())
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_tokenscope_rejects_string_count(self):
+        report = json.loads((FIXTURES / "tokenscope.json").read_bytes())
+        report["usage"]["input_tokens"] = "0"
+        p = self.invoke(EXAMPLES / "tokenscope-profile.json", data=json.dumps(report).encode())
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(p.stderr.strip(), b"$.usage.input_tokens: expected integer?, got string")
+
+    def test_demo_contract_change_only_relaxes_null(self):
+        demo = EXAMPLES / "demo"
+        for name, status in [("strict", 1), ("nullable", 0)]:
+            with self.subTest(contract=name):
+                rule = demo / f"{name}.json"
+                self.assertEqual(self.invoke(rule, demo / "zero.json").returncode, 0)
+                self.assertEqual(self.invoke(rule, demo / "unknown.json").returncode, status)
+                for data in (b'{}', b'{"count":false}', b'{"count":"0"}'):
+                    self.assertEqual(self.invoke(rule, data=data).returncode, 1)
 
     def test_empty_array_is_compatible(self):
         self.assertEqual(self.check([{"id": "string"}], []).returncode, 0)

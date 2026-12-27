@@ -29,8 +29,24 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify the console entry point
         run: cli-json-guard check examples/contract.json examples/compatible.json
+      - name: Replay the demo and verify all three exit codes
+        run: python examples/demo/run.py
       - name: Check pip's installed package list
         shell: bash
         run: |
           set -o pipefail
           python -m pip list --format=json --disable-pip-version-check | cli-json-guard check examples/pip-list.json
+
+  integrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the CLI and example tools
+        run: python -m pip install . ruff==0.17.8 tokenscope-ai==0.10.0
+      - name: Check pip, Ruff and a synthetic TokenScope profile
+        run: python examples/check_live.py
