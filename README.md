@@ -61,7 +61,7 @@ Commit `packages.json` alongside your code. Add this step to a GitHub Actions jo
   shell: bash
   run: |
     set -eo pipefail
-    python -m pip install cli-json-guard==0.1.0
+    python -m pip install cli-json-guard==0.1.1
     python -m pip list --format=json --disable-pip-version-check | cli-json-guard check packages.json
 ```
 

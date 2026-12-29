@@ -1,6 +1,6 @@
 # Reporting a security issue
 
-If a report could expose private data, affect release integrity or cause unsafe behavior in CI, keep technical details private.
+If a report could expose private data, affect release integrity or cause unsafe behavior in CI, [report it privately on GitHub](https://github.com/thesandeep-dev/cli-json-guard/security/advisories/new). Keep technical details out of public issues and pull requests.
 
 If GitHub's private reporting form is unavailable, [open a contact request](https://github.com/thesandeep-dev/cli-json-guard/issues/new) titled “Request a private security contact”. Include only the request for a private channel. Wait for the maintainer to arrange one before sharing details.
 
