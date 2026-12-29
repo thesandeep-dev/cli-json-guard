@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 from decimal import Decimal, InvalidOperation
 from itertools import islice
@@ -12,6 +13,8 @@ from .validation import ContractError, validate_contract, violations
 
 MAX_BYTES = 16 * 1024 * 1024
 MAX_ERRORS = 20
+MAX_DEPTH = 512
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
 def _unique_object(pairs):
@@ -27,6 +30,23 @@ def _invalid_number(token):
     raise ValueError("non-finite number")
 
 
+def _check_input(value: object, label: str, depth: int = 0) -> None:
+    """Enforce input limits even in fields the contract doesn't visit."""
+    if isinstance(value, str):
+        # The decoder already combines valid UTF-16 escape pairs.
+        if _SURROGATE.search(value):
+            raise ValueError(f"unpaired surrogate in {label}")
+    elif isinstance(value, (dict, list)):
+        if depth >= MAX_DEPTH:
+            raise ValueError(f"{label} JSON nesting is too deep (limit {MAX_DEPTH})")
+        if isinstance(value, dict):
+            for key in value:
+                _check_input(key, label, depth + 1)
+            value = value.values()
+        for item in value:
+            _check_input(item, label, depth + 1)
+
+
 def read_json(filename: str, label: str) -> object:
     try:
         if filename == "-":
@@ -39,7 +59,7 @@ def read_json(filename: str, label: str) -> object:
     if len(raw) > MAX_BYTES:
         raise ValueError(f"{label} exceeds 16 MiB")
     try:
-        return json.loads(
+        value = json.loads(
             raw.decode("utf-8-sig"),
             object_pairs_hook=_unique_object,
             parse_float=Decimal,
@@ -51,6 +71,8 @@ def read_json(filename: str, label: str) -> object:
         ) from None
     except (ValueError, InvalidOperation):
         raise ValueError(f"invalid {label} encoding, number or duplicate key") from None
+    _check_input(value, label)
+    return value
 
 
 def main(argv: list[str] | None = None) -> int:

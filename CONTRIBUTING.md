@@ -1,5 +1,7 @@
 # Contributing
 
+For suspected vulnerabilities, follow [SECURITY.md](SECURITY.md) before opening a public issue.
+
 ## Reproduce a problem
 
 [Open an issue](https://github.com/thesandeep-dev/cli-json-guard/issues/new/choose) with your operating system, Python version, `cli-json-guard --version`, command, expected exit code and actual result. Use a small synthetic contract and report. Remove tokens, paths, project names and private field names from examples and screenshots.

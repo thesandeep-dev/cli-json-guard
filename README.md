@@ -73,7 +73,7 @@ Commit `packages.json` alongside your code. Add this step to a GitHub Actions jo
 | 1 | At least one compatibility failure | stderr |
 | 2 | Invalid contract, malformed input, read failure or usage error | stderr |
 
-Both inputs must be UTF-8 JSON, up to 16 MiB each. A UTF-8 BOM is accepted. Duplicate keys, non-finite numbers, excessive nesting and numbers beyond the Python parser's limits are rejected. The report is loaded in memory. Only the first 20 mismatches are shown.
+Both inputs must be UTF-8 JSON, up to 16 MiB each. A UTF-8 BOM is accepted. The limit is 512 nested arrays or objects, counting the outermost container. This limit applies even to extra fields. Duplicate keys, unpaired Unicode surrogates, non-finite numbers and numbers beyond the Python parser's limits are rejected. The report is loaded in memory. Only the first 20 mismatches are shown.
 
 Diagnostics show contract field names, array indexes and types. Report values and extra report keys are omitted. Keep secrets out of contract keys, filenames and shell commands. Use synthetic fixtures in public issues.
 
@@ -111,8 +111,10 @@ python -m pip install -e .
 python -m unittest discover -s tests -v
 ```
 
-[CI](https://github.com/thesandeep-dev/cli-json-guard/blob/main/.github/workflows/ci.yml) runs the suite and demo on Linux and Windows with Python 3.11 and 3.14. A separate Linux job exercises the [three live integrations](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md).
+[CI](https://github.com/thesandeep-dev/cli-json-guard/blob/main/.github/workflows/ci.yml) runs the suite and demo on Linux and Windows with Python 3.11 through 3.14. A separate Linux job exercises the [three live integrations](https://github.com/thesandeep-dev/cli-json-guard/blob/main/examples/README.md).
 
 [Contribute an example](https://github.com/thesandeep-dev/cli-json-guard/blob/main/CONTRIBUTING.md) or [report a bug](https://github.com/thesandeep-dev/cli-json-guard/issues/new/choose) with a small synthetic input, expected result and actual exit code.
+
+For possible vulnerabilities, follow the [security reporting instructions](https://github.com/thesandeep-dev/cli-json-guard/blob/main/SECURITY.md).
 
 Released under the [MIT license](https://github.com/thesandeep-dev/cli-json-guard/blob/main/LICENSE).

@@ -197,6 +197,53 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(p.returncode, 2)
         self.assertIn(b"contract", p.stderr)
 
+    def test_escaped_duplicate_in_extra_field(self):
+        self.contract.write_bytes(b'"object"')
+        p = self.invoke(self.contract, data=br'{"extra":{"a":1,"\u0061":"PRIVATE"}}')
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.stdout, b"")
+        self.assertIn(b"duplicate key", p.stderr)
+        self.assertNotIn(b"PRIVATE", p.stderr)
+
+    def test_unpaired_surrogates_in_ignored_fields(self):
+        self.contract.write_bytes(b'"object"')
+        for data in (br'{"extra":["PRIVATE\ud800"]}', br'{"PRIVATE\udfff":0}'):
+            with self.subTest(data=data):
+                p = self.invoke(self.contract, data=data)
+                self.assertEqual(p.returncode, 2)
+                self.assertEqual(p.stdout, b"")
+                self.assertEqual(p.stderr.strip(), b"error: unpaired surrogate in report")
+
+    def test_unpaired_surrogate_in_contract_key(self):
+        self.contract.write_bytes(br'{"\ud800":"integer"}')
+        p = self.invoke(self.contract, data=b'{}')
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.stdout, b"")
+        self.assertEqual(p.stderr.strip(), b"error: unpaired surrogate in contract")
+
+    def test_paired_surrogate_and_literal_escape(self):
+        self.contract.write_bytes(br'{"\ud83d\udca1":"string"}')
+        p = self.invoke(self.contract, data='{"💡":"\\\\ud800"}'.encode())
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_report_nesting_limit_in_ignored_array(self):
+        self.contract.write_bytes(b'"object"')
+        for depth, status in [(512, 0), (513, 2)]:
+            with self.subTest(depth=depth):
+                data = b'{"extra":' + b'[' * (depth - 1) + b']' * (depth - 1) + b'}'
+                p = self.invoke(self.contract, data=data)
+                self.assertEqual(p.returncode, status, p.stderr)
+                if status == 2:
+                    self.assertEqual(p.stdout, b"")
+                    self.assertIn(b"nesting is too deep", p.stderr)
+
+    def test_contract_nesting_limit(self):
+        self.contract.write_bytes(b'[' * 513 + b'"integer"' + b']' * 513)
+        p = self.invoke(self.contract, data=b'[]')
+        self.assertEqual(p.returncode, 2)
+        self.assertEqual(p.stdout, b"")
+        self.assertIn(b"nesting is too deep", p.stderr)
+
     def test_utf8_bom(self):
         self.contract.write_bytes(b'\xef\xbb\xbf"object"')
         self.assertEqual(self.invoke(self.contract, data=b'\xef\xbb\xbf{}').returncode, 0)
