@@ -1,16 +1,22 @@
 ---
-name: Integration example
-about: Suggest a CLI report and the fields your script consumes
+name: CLI trial or integration example
+about: Share a result from a real run or suggest a command to support
 ---
 
-## Producer and consumer
+## What did you try?
 
-What command and tool version produce the JSON? Which fields does your script read?
+- [ ] I ran cli-json-guard on a command I use.
+- [ ] I ran a provided example.
+- [ ] I am suggesting an example I have not run.
 
-## Example
+## Command and outcome
 
-Provide synthetic output and one change that would break your script. Remove private names, paths, tokens and real logs.
+- CLI name and version, and cli-json-guard version if used
+- One field your script needs and whether it can be null
+- Expected and actual result, including exit codes if known
 
-## Expected behavior
+What did this catch or miss? If helpful, include a minimal synthetic example or a public workflow link.
 
-Which fields can be null? What should happen if the producer exits with a nonzero status?
+This issue is public. Omit real reports, private paths, internal field names, tokens and logs. Report possible vulnerabilities privately using [SECURITY.md](https://github.com/thesandeep-dev/cli-json-guard/blob/main/SECURITY.md).
+
+- [ ] You may quote this feedback and link to this issue in the project README (optional).

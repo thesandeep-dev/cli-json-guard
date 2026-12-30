@@ -37,12 +37,19 @@ Replay the three checks from a checkout with `python examples/demo/run.py`.
 
 ## Check a real command
 
-This contract checks the name and version of **every** package in pip's output.
+Try this in a new directory after installation. The first check reads every package's name and version from pip. The second uses a synthetic package with its version removed.
 
 ```sh
 echo '[{"name":"string","version":"string"}]' > packages.json
 python -m pip list --format=json --disable-pip-version-check | cli-json-guard check packages.json
+echo '[{"name":"demo"}]' | cli-json-guard check packages.json
 ```
+
+In Windows PowerShell 5.1, replace the first line with `'[{"name":"string","version":"string"}]' | Set-Content -Encoding UTF8 packages.json`.
+
+Expect exit **0** for the installed packages and exit **1** with `$[0].version: missing required field` for the synthetic package. The last line fails on purpose, so leave it out of your CI job.
+
+**Tried it on your own command?** [Share a result or suggest an integration](https://github.com/thesandeep-dev/cli-json-guard/issues/new?template=integration.md). A tool version, one field and the outcome are enough. Use synthetic examples and leave out private data.
 
 | Example | What your script needs | Example failure |
 | --- | --- | --- |
